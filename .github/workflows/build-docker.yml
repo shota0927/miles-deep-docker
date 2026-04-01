@@ -1,0 +1,33 @@
+name: Build miles-deep Docker Image
+
+on:
+  workflow_dispatch:  # 手動実行
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest  # x86_64ネイティブ環境
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: |
+          docker build -t miles-deep:latest .
+
+      - name: Save Docker image
+        run: |
+          docker save miles-deep:latest | gzip > miles-deep-image.tar.gz
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: miles-deep-docker-image
+          path: miles-deep-image.tar.gz
+          retention-days: 7

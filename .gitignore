@@ -1,0 +1,12 @@
+# Docker
+*.tar.gz
+
+# Model files
+model/*.caffemodel
+model/*.prototxt
+
+# macOS
+.DS_Store
+
+# Build logs
+*.log
