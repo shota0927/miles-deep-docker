@@ -29,7 +29,13 @@ RUN find caffe -name "*.cpp" -o -name "*.hpp" | xargs sed -i 's/CV_LOAD_IMAGE_CO
     find caffe -name "*.cpp" -o -name "*.hpp" | xargs sed -i 's/CV_LOAD_IMAGE_GRAYSCALE/cv::IMREAD_GRAYSCALE/g' && \
     find caffe -name "*.cpp" -o -name "*.hpp" | xargs sed -i 's/CV_LOAD_IMAGE_UNCHANGED/cv::IMREAD_UNCHANGED/g' && \
     find caffe -name "*.cpp" -o -name "*.hpp" | xargs sed -i 's/CV_IMWRITE_PNG_COMPRESSION/cv::IMWRITE_PNG_COMPRESSION/g' && \
-    find caffe -name "*.cpp" -o -name "*.hpp" | xargs sed -i 's/CV_IMWRITE_JPEG_QUALITY/cv::IMWRITE_JPEG_QUALITY/g'
+    find caffe -name "*.cpp" -o -name "*.hpp" | xargs sed -i 's/CV_IMWRITE_JPEG_QUALITY/cv::IMWRITE_JPEG_QUALITY/g' && \
+    # Caffe device_alternate.hpp からCUDAヘッダーを条件付きで除去
+    sed -i '/#include <cublas_v2.h>/d' caffe/include/caffe/util/device_alternate.hpp && \
+    sed -i '/#include <cuda.h>/d' caffe/include/caffe/util/device_alternate.hpp && \
+    sed -i '/#include <cuda_runtime.h>/d' caffe/include/caffe/util/device_alternate.hpp && \
+    sed -i '/#include <curand.h>/d' caffe/include/caffe/util/device_alternate.hpp && \
+    sed -i '/#include <driver_types.h>/d' caffe/include/caffe/util/device_alternate.hpp
 
 # CPU専用のMakefile設定を準備 + OpenCVライブラリを強制追加
 RUN cp Makefile.caffe Makefile.caffe.backup && \
@@ -45,16 +51,29 @@ RUN cp Makefile.caffe Makefile.caffe.backup && \
     echo 'LDFLAGS += -lopencv_core -lopencv_highgui -lopencv_imgproc -lopencv_imgcodecs -lopencv_videoio' >> Makefile.caffe
 
 # ビルド実行（Pythonバインディングをスキップ）並列ビルドで高速化
+# Step 1: Makefile.configをコピーして、protobufを事前生成（レースコンディション回避）
 RUN cp Makefile.caffe caffe/Makefile.config && \
-    make -j$(nproc) -C caffe all CPU_ONLY=1 && \
-    # distributeの代わりに必要なファイルを手動でコピー
-    mkdir -p caffe/distribute/lib && \
+    make -j$(nproc) -C caffe proto CPU_ONLY=1
+
+# Step 2: Caffeビルド本体
+RUN make -j$(nproc) -C caffe all CPU_ONLY=1
+
+# Step 3: distributeディレクトリ作成とファイルコピー（エラーチェック付き）
+RUN mkdir -p caffe/distribute/lib && \
     mkdir -p caffe/distribute/bin && \
     mkdir -p caffe/distribute/include && \
-    cp -r caffe/.build_release/lib/* caffe/distribute/lib/ && \
-    cp -r caffe/.build_release/tools/* caffe/distribute/bin/ && \
-    cp -r caffe/include/* caffe/distribute/include/ && \
-    # miles-deepのメインバイナリをビルド
+    mkdir -p caffe/distribute/include/caffe/proto && \
+    cp -r caffe/.build_release/lib/* caffe/distribute/lib/ || exit 1 && \
+    cp -r caffe/.build_release/tools/* caffe/distribute/bin/ || exit 1 && \
+    cp -r caffe/include/* caffe/distribute/include/ || exit 1 && \
+    cp caffe/.build_release/src/caffe/proto/*.pb.h caffe/distribute/include/caffe/proto/ || exit 1
+
+# Step 4: miles-deepのMakefileからCUDA依存を除去してビルド
+RUN sed -i 's|-I/usr/local/cuda/include||g' Makefile && \
+    sed -i 's|-L/usr/local/cuda/lib64||g' Makefile && \
+    sed -i 's|-lcublas||g' Makefile && \
+    sed -i 's|-lcudart||g' Makefile && \
+    sed -i 's|-lcurand||g' Makefile && \
     make -j$(nproc) miles-deep
 
 WORKDIR /videos
