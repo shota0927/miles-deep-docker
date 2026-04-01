@@ -1,6 +1,6 @@
 # miles-deep Docker環境セットアップ (Apple Silicon Mac対応)
 
-[![Build Docker Image](https://github.com/YOUR_USERNAME/miles_deep_test/actions/workflows/build-docker.yml/badge.svg)](https://github.com/YOUR_USERNAME/miles_deep_test/actions/workflows/build-docker.yml)
+[![Build Docker Image](https://github.com/shota0927/miles-deep-docker/actions/workflows/build-docker.yml/badge.svg)](https://github.com/shota0927/miles-deep-docker/actions/workflows/build-docker.yml)
 
 Apple Silicon Mac上でmiles-deepをDockerコンテナで動かすための環境です。
 x86_64エミュレーションで動作するため、処理速度は遅くなりますが実用的に使えます。
@@ -24,8 +24,18 @@ x86_64エミュレーションで動作するため、処理速度は遅くな�
 #### 方法A: ローカルで並列ビルド（推奨・15〜30分）
 
 ```bash
+# 検証付きビルド（推奨）
+./build-and-verify.sh
+
+# または直接ビルド
 docker build -t miles-deep .
 ```
+
+`build-and-verify.sh` スクリプトは以下を自動実行します：
+- ビルド前チェック（Docker起動確認、ディスク容量確認）
+- 最適な並列度の推奨
+- ビルド時間計測
+- ビルド後の検証（バイナリ存在、実行権限、サイズ確認）
 
 #### 方法B: GitHub Actionsでビルド（最速・5〜10分）
 

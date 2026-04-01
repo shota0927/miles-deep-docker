@@ -23,6 +23,11 @@ git branch -M main
 git push -u origin main
 ```
 
+**注意**: pushには認証が必要です。以下のいずれかの方法で認証してください：
+- Personal Access Token (PAT): https://github.com/settings/tokens で作成
+- GitHub CLI: `gh auth login` を実行
+- SSH: `git remote set-url origin git@github.com:YOUR_USERNAME/YOUR_REPO_NAME.git`
+
 ### ステップ3: GitHub Actionsを手動実行
 
 1. GitHubリポジトリページで「Actions」タブをクリック
